@@ -138,7 +138,8 @@ class CrlBatchTests(TestCase):
             [item["changed"] for item in revoked["results"]], [True, False]
         )
         self.assertEqual(
-            self.load_crl("issuer")[0].serial_number, self.leaf.serial_number
+            [entry.serial_number for entry in self.load_crl("issuer")],
+            [self.leaf.serial_number],
         )
         self.assertEqual(len(self.load_crl("root")), 0)
         self.assertFalse(self.invoke()["changed"])
