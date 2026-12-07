@@ -1,8 +1,21 @@
 ==========================
-jomrr.ca 1.5 Release Notes
+jomrr.ca 1.6 Release Notes
 ==========================
 
 .. contents:: Topics
+
+v1.6.0
+======
+
+Minor Changes
+-------------
+
+- certificate_links - manage service symlinks for multiple certificates on a consumer host and report changes by certificate.
+
+New Modules
+-----------
+
+- certificate_links - Link installed certificate artifacts into service directories
 
 v1.5.0
 ======

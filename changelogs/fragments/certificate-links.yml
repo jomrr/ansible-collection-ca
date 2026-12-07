@@ -1,2 +1,0 @@
-minor_changes:
-  - certificate_links - manage service symlinks for multiple certificates on a consumer host and report changes by certificate.

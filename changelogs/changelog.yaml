@@ -258,3 +258,15 @@ releases:
       - certificate-issuer-override.yml
       - precise-deployment-publication-redaction.yml
     release_date: '2026-11-25'
+  1.6.0:
+    changes:
+      minor_changes:
+        - certificate_links - manage service symlinks for multiple certificates on
+          a consumer host and report changes by certificate.
+    fragments:
+      - certificate-links.yml
+    modules:
+      - description: Link installed certificate artifacts into service directories
+        name: certificate_links
+        namespace: ''
+    release_date: '2026-12-07'
