@@ -1,0 +1,3 @@
+---
+minor_changes:
+  - Add certificate_layout, certificate_file_contents and certificate_check filters for consumer certificate deployments.

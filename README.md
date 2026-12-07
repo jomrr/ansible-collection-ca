@@ -18,6 +18,14 @@ chains, revocation lists, public artifact publishing and FRITZ!Box deployment.
 
 - ansible-core >=2.20.0
 
+## Dependencies
+
+Required collections are installed automatically by Ansible Galaxy:
+
+| Collection | Version |
+| ---------- | ------- |
+| `community.crypto` | `>=3.0.0` |
+
 ## Installation
 
 ```console
@@ -59,6 +67,9 @@ ansible-galaxy collection install jomrr.ca
 | ---- | ---------- | ---------- | ----------- |
 | [`jomrr.ca.artifacts`](plugins/filter/artifacts.py) | n/a | n/a | List configured public and opted-in private certificate files |
 | [`jomrr.ca.authority_map`](plugins/filter/authority_map.py) | n/a | n/a | Index and validate certificate authorities by name |
+| [`jomrr.ca.certificate_check`](plugins/filter/certificate_check.py) | n/a | n/a | Check consumer certificate artifacts and matching keys |
+| [`jomrr.ca.certificate_file_contents`](plugins/filter/certificate_file_contents.py) | n/a | n/a | Attach base64 content to certificate installation files |
+| [`jomrr.ca.certificate_layout`](plugins/filter/certificate_layout.py) | n/a | n/a | Resolve files, service links and handlers for consumer certificates |
 | [`jomrr.ca.host_certificates`](plugins/filter/host_certificates.py) | n/a | n/a | Build certificate definitions from inventory hosts |
 
 ## Execution and Requirements
@@ -68,9 +79,16 @@ to a dedicated CA host. For CA operations install Python 3.12 and `cryptography>
 host's Ansible interpreter. PKCS#12 exports (`pfx` and `p12`) additionally
 require `asn1crypto>=1.5.1,<2` there to inspect encryption settings.
 The controller uses ansible-core 2.20 and
-Python 3.12. The `authority_map`, `host_certificates` and `artifacts` filters run on
-the controller and need no additional Python libraries.
-No other runtime collections are required.
+Python 3.12. All filters run on the controller. `certificate_check` uses
+the `community.crypto` collection and requires `cryptography` in the
+controller's Ansible interpreter.
+
+For consumer deployments, `certificate_layout` resolves source files,
+installation paths, service links and handlers. Pass its `sources` and a
+mapping of source paths to base64 content to `certificate_check`.
+An empty result means that every declared artifact passed the checks.
+Apply `certificate_file_contents` to the layout's `files` with that same
+mapping to prepare the verified bytes for installation.
 
 Run `jomrr.ca.certificate_links` on each consumer host to link its installed
 artifacts into service directories. It needs only Ansible and the Python
@@ -211,9 +229,8 @@ starts at [docs/index.md](docs/index.md). For certificate modules, pass
 
 Extracted from the `jomrr.ca` standalone role and licensed under
 GPL-3.0-or-later.
-The collection contains modules, their internal utilities and the
-`authority_map`, `host_certificates` and `artifacts` filters. It does not embed or
-modify the standalone role.
+The consumer layout, file content and PEM inspection filters originate
+from the standalone `jomrr.certificates` role.
 
 ## References
 

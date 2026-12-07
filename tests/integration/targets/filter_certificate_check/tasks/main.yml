@@ -1,0 +1,82 @@
+---
+- name: Inspect web and mail certificates on the controller
+  vars:
+    consumer_directories: {public: /etc/ssl/certs, private: /etc/ssl/private}
+    consumer_permissions: {owner: root, group: root, public: '0644', private: '0600'}
+    consumer_entries:
+      - name: '18443'
+        certificate: {src: /source/web.pem}
+        chain: {src: /source/ca.pem}
+        fullchain: {src: /source/web-fullchain.pem}
+        private_key: {src: /source/web.key}
+        links: [{path: /service/50-site.crt, artifact: fullchain}]
+        notify: [activate test web tls]
+      - name: '19443'
+        certificate: {src: /source/mail.pem, mode: '0640'}
+        bundle: {src: /source/mail-bundle.pem}
+        notify: []
+    consumer_layout: "{{ consumer_entries | jomrr.ca.certificate_layout(consumer_directories, consumer_permissions) }}"
+    consumer_web: "{{ consumer_certs.results[0].certificate }}"
+    consumer_mail: "{{ consumer_certs.results[1].certificate }}"
+    consumer_content:
+      /source/web.pem: "{{ consumer_web | b64encode }}"
+      /source/web.key: "{{ consumer_keys.results[0].privatekey | b64encode }}"
+      /source/ca.pem: "{{ consumer_mail | b64encode }}"
+      /source/web-fullchain.pem: "{{ (consumer_web ~ consumer_mail) | b64encode }}"
+      /source/mail.pem: "{{ consumer_mail | b64encode }}"
+      /source/mail-bundle.pem: "{{ (consumer_mail ~ consumer_web ~ consumer_keys.results[1].privatekey) | b64encode }}"
+    consumer_invalid:
+      /source/web-fullchain.pem: "{{ consumer_content['/source/mail.pem'] }}"
+      /source/mail-bundle.pem: "{{ (consumer_mail ~ consumer_keys.results[0].privatekey) | b64encode }}"
+  block:
+    - name: Generate two ephemeral test keys
+      community.crypto.openssl_privatekey_pipe:
+        type: ECC
+        curve: secp256r1
+      loop: [web, mail]
+      register: consumer_keys
+      no_log: true
+
+    - name: Build certificate requests
+      community.crypto.openssl_csr_pipe:
+        privatekey_content: "{{ item.privatekey }}"
+        common_name: "{{ item.item }}"
+      loop: "{{ consumer_keys.results }}"
+      register: consumer_csrs
+      no_log: true
+
+    - name: Sign independent fixture leaves
+      community.crypto.x509_certificate_pipe:
+        provider: selfsigned
+        privatekey_content: "{{ item.item.privatekey }}"
+        csr_content: "{{ item.csr }}"
+      loop: "{{ consumer_csrs.results }}"
+      register: consumer_certs
+      no_log: true
+
+    - name: Check installation paths and the verified base64 content
+      ansible.builtin.assert:
+        that:
+          - consumer_layout.links[0].links[0].src == '/etc/ssl/certs/18443-fullchain.pem'
+          - consumer_layout.destinations['/service/50-site.crt'] == '18443'
+          - >-
+            (consumer_layout.files | jomrr.ca.certificate_file_contents(consumer_content))[3].content
+            == consumer_content['/source/web.key']
+          - consumer_layout.sources | jomrr.ca.certificate_check(consumer_content) == []
+
+    - name: Verify public diagnostics for mismatched and malformed PEMs
+      vars:
+        wrong_key: "{{ {'/source/web.key': consumer_keys.results[1].privatekey | b64encode} }}"
+        bad_chain: "{{ {'/source/ca.pem': 'malformed test input' | b64encode} }}"
+      ansible.builtin.assert:
+        that:
+          - >-
+            consumer_layout.sources | jomrr.ca.certificate_check(consumer_content | combine(consumer_invalid))
+            == ['Fullchain does not start with the certificate for 18443.',
+                'Bundle certificate or private key does not match for 19443.']
+          - >-
+            consumer_layout.sources | jomrr.ca.certificate_check(consumer_content | combine(wrong_key))
+            == ['Certificate and private key do not match for 18443.']
+          - >-
+            consumer_layout.sources | jomrr.ca.certificate_check(consumer_content | combine(bad_chain))
+            == ['Cannot parse chain for 18443.']

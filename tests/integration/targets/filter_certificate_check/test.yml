@@ -1,0 +1,7 @@
+---
+- name: Exercise the consumer certificate filters
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Verify the consumer deployment plan and candidate material
+      ansible.builtin.import_tasks: tasks/main.yml

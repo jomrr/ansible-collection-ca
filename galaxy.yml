@@ -11,7 +11,8 @@ tags:
   - pki
   - certificates
   - tls
-dependencies: {}
+dependencies:
+  community.crypto: '>=3.0.0'
 documentation: https://github.com/jomrr/ansible-collection-ca
 homepage: https://github.com/jomrr/ansible-collection-ca
 issues: https://github.com/jomrr/ansible-collection-ca/issues
