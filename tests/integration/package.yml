@@ -30,3 +30,5 @@
       ansible.builtin.import_tasks: targets/filter_host_certificates/tasks/main.yml
     - name: Exercise artifact manifests
       ansible.builtin.import_tasks: targets/filter_artifacts/tasks/main.yml
+    - name: Exercise certificate links on the consumer host
+      ansible.builtin.import_tasks: targets/certificate_links/tasks/main.yml

@@ -1,0 +1,42 @@
+---
+- name: Attempt a conflict after a valid link
+  jomrr.ca.certificate_links:
+    certificates:
+      - name: earlier
+        links:
+          - {path: '{{ ca_early }}', src: '{{ ca_dir }}/cert'}
+      - name: conflict
+        links:
+          - {path: '{{ ca_conflict }}', src: '{{ ca_dir }}/cert'}
+          - {path: '{{ ca_dir }}/unprocessed', src: '{{ ca_dir }}/cert'}
+  vars:
+    ca_conflict: "{{ ca_dir ~ '/cert' if ca_case.kind == 'file' else ca_dir }}"
+    ca_early: '{{ ca_dir }}/early-{{ ca_case.kind }}'
+  check_mode: '{{ ca_case.check }}'
+  diff: true
+  register: ca_failure
+  ignore_errors: true
+
+- name: Inspect the earlier link and unprocessed path
+  ansible.builtin.stat:
+    path: '{{ ca_dir }}/{{ item }}'
+    follow: false
+    get_checksum: false
+    get_mime: false
+  loop: "{{ ['early-' ~ ca_case.kind, 'unprocessed'] }}"
+  register: ca_partial
+
+- name: Verify failure reports and preserves the exact partial result
+  ansible.builtin.assert:
+    that:
+      - ca_failure is failed
+      - ca_failure is changed
+      - ca_failure.changed_paths == [ca_dir ~ '/early-' ~ ca_case.kind]
+      - ca_failure.changed_certificates == ['earlier']
+      - ca_failure.diff | length == 1
+      - ca_failure.diff[0].before.src is none
+      - ca_failure.diff[0].after.src == ca_dir ~ '/cert'
+      - "('earlier: ' ~ ca_dir ~ '/early-' ~ ca_case.kind) in ca_failure.msg"
+      - "('conflict: ' ~ (ca_dir ~ '/cert' if ca_case.kind == 'file' else ca_dir)) in ca_failure.msg"
+      - ca_partial.results[0].stat.exists != ca_case.check
+      - not ca_partial.results[1].stat.exists

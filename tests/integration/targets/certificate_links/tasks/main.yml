@@ -1,0 +1,126 @@
+---
+- name: Allocate local service directory
+  ansible.builtin.tempfile:
+    state: directory
+  register: ca_link_dir
+
+- name: Exercise consumer certificate links
+  vars:
+    ca_dir: '{{ ca_link_dir.path }}'
+    ca_links: &links
+      certificates:
+        - name: unused
+        - name: empty
+          links: []
+        - name: unchanged
+          links:
+            - {path: '{{ ca_dir }}/keep', src: '{{ ca_dir }}/cert'}
+        - name: web
+          links:
+            - {path: '{{ ca_dir }}/new', src: '{{ ca_dir }}/cert'}
+            - {path: '{{ ca_dir }}/rotate', src: '{{ ca_dir }}/pending-key'}
+        - name: mail
+          links:
+            - {path: '{{ ca_dir }}/dangling', src: '{{ ca_dir }}/pending-chain'}
+    ca_expected_paths:
+      - '{{ ca_dir }}/new'
+      - '{{ ca_dir }}/rotate'
+      - '{{ ca_dir }}/dangling'
+  block:
+    - name: Install a public fixture
+      ansible.builtin.copy:
+        content: public
+        dest: '{{ ca_dir }}/cert'
+        mode: '0644'
+
+    - name: Seed links using ansible.builtin.file
+      ansible.builtin.file:
+        path: '{{ ca_dir }}/{{ item }}'
+        src: '{{ ca_dir }}/cert'
+        state: link
+        follow: false
+      loop: [keep, rotate, new]
+
+    - name: Read reference symlink context
+      ansible.builtin.command:
+        argv: [ls, -Zd, --, '{{ ca_dir }}/new']
+      changed_when: false
+      register: ca_reference_context
+
+    - name: Remove the reference link
+      ansible.builtin.file:
+        path: '{{ ca_dir }}/new'
+        state: absent
+
+    - name: Predict the batch
+      jomrr.ca.certificate_links: *links
+      check_mode: true
+      diff: true
+      register: ca_prediction
+
+    - name: Inspect disk immediately after prediction
+      ansible.builtin.stat:
+        path: '{{ ca_dir }}/{{ item }}'
+        follow: false
+        get_checksum: false
+        get_mime: false
+      loop: [new, rotate, dangling]
+      register: ca_before
+
+    - name: Verify the prediction made no writes
+      ansible.builtin.assert:
+        that:
+          - not ca_before.results[0].stat.exists
+          - ca_before.results[1].stat.lnk_target == ca_dir ~ '/cert'
+          - not ca_before.results[2].stat.exists
+
+    - name: Apply the batch twice
+      jomrr.ca.certificate_links: *links
+      diff: true
+      register: ca_applied
+      loop: [first, repeat]
+
+    - name: Verify paths, certificates, old and new targets
+      ansible.builtin.assert:
+        that:
+          - item.changed
+          - item.changed_paths == ca_expected_paths
+          - item.changed_certificates == ['web', 'mail']
+          - item.diff | map(attribute='before_header') | list == ca_expected_paths
+          - item.diff | map(attribute='before.src') | list == [none, ca_dir ~ '/cert', none]
+          - item.diff | map(attribute='after.src') | list == [ca_dir ~ '/cert', ca_dir ~ '/pending-key', ca_dir ~ '/pending-chain']
+      loop: '{{ [ca_prediction, ca_applied.results[0]] }}'
+
+    - name: Verify repeated inputs including dangling links are unchanged
+      ansible.builtin.assert:
+        that:
+          - not ca_applied.results[1].changed
+          - ca_applied.results[1].changed_paths == []
+          - ca_applied.results[1].changed_certificates == []
+          - ca_applied.results[1].diff == []
+
+    - name: Read the new symlink context
+      ansible.builtin.command:
+        argv: [ls, -Zd, --, '{{ ca_dir }}/new']
+      changed_when: false
+      register: ca_new_context
+
+    - name: Compare creation context to ansible.builtin.file at the same path
+      ansible.builtin.assert:
+        that: ca_new_context.stdout == ca_reference_context.stdout
+
+    - name: Exercise conflicts in check mode and during application
+      ansible.builtin.include_tasks: conflict.yml
+      loop:
+        - {kind: file, check: true}
+        - {kind: file, check: false}
+        - {kind: directory, check: true}
+        - {kind: directory, check: false}
+      loop_control:
+        loop_var: ca_case
+
+  always:
+    - name: Remove service directory
+      ansible.builtin.file:
+        path: '{{ ca_link_dir.path }}'
+        state: absent

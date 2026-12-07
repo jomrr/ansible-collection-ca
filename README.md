@@ -34,6 +34,7 @@ ansible-galaxy collection install jomrr.ca
 | [`jomrr.ca.authority_batch`](plugins/modules/authority_batch.py) | yes | yes | Manage authorities and chains in one parent-first batch |
 | [`jomrr.ca.certificate`](plugins/modules/certificate.py) | yes | no | Dispatch one managed CA collection certificate to the built-in X.509 profiles |
 | [`jomrr.ca.certificate_batch`](plugins/modules/certificate_batch.py) | yes | yes | Dispatch managed CA collection certificates in one batch |
+| [`jomrr.ca.certificate_links`](plugins/modules/certificate_links.py) | yes | yes | Link installed certificate artifacts into service directories |
 | [`jomrr.ca.chain`](plugins/modules/chain.py) | yes | no | Manage an ordered PEM certificate chain on the managed host |
 | [`jomrr.ca.crl`](plugins/modules/crl.py) | yes | no | Manage CA collection certificate revocation lists |
 | [`jomrr.ca.crl_batch`](plugins/modules/crl_batch.py) | yes | yes | Manage authority CRLs in one batch |
@@ -47,9 +48,10 @@ ansible-galaxy collection install jomrr.ca
 | ---- | ---------- | ---------- | ----------- |
 | [`jomrr.ca.authority_definition`](plugins/doc_fragments/authority_definition.py) | n/a | n/a | Shared authority fields for single-module and nested batch documentation. |
 | [`jomrr.ca.certificate`](plugins/doc_fragments/certificate.py) | n/a | n/a | Shared certificate dispatch arguments and X.509 return values. |
-| [`jomrr.ca.certificate_definition`](plugins/doc_fragments/certificate_definition.py) | n/a | n/a | One shared nested certificate schema for single and batch documentation. |
+| [`jomrr.ca.certificate_definition`](plugins/doc_fragments/certificate_definition.py) | n/a | n/a | Static nested certificate schemas for single and batch documentation. |
 | [`jomrr.ca.context`](plugins/doc_fragments/context.py) | n/a | n/a | Shared CA execution and file context documentation. |
-| [`jomrr.ca.crl_batch`](plugins/doc_fragments/crl_batch.py) | n/a | n/a | Document full authority definitions with CRL-specific field meanings. |
+| [`jomrr.ca.fritzbox`](plugins/doc_fragments/fritzbox.py) | n/a | n/a | Certificate definitions and credential-aware deployment settings. |
+| [`jomrr.ca.publication`](plugins/doc_fragments/publication.py) | n/a | n/a | Authority definitions accepted by public artifact publishers. |
 
 ### Filter Plugins
 
@@ -62,13 +64,18 @@ ansible-galaxy collection install jomrr.ca
 ## Execution and Requirements
 
 Modules run on the selected managed Linux host, including when delegated
-to a dedicated CA host. Install Python 3.12 and `cryptography>=43` in that
+to a dedicated CA host. For CA operations install Python 3.12 and `cryptography>=43` in that
 host's Ansible interpreter. PKCS#12 exports (`pfx` and `p12`) additionally
 require `asn1crypto>=1.5.1,<2` there to inspect encryption settings.
 The controller uses ansible-core 2.20 and
 Python 3.12. The `authority_map`, `host_certificates` and `artifacts` filters run on
 the controller and need no additional Python libraries.
 No other runtime collections are required.
+
+Run `jomrr.ca.certificate_links` on each consumer host to link its installed
+artifacts into service directories. It needs only Ansible and the Python
+standard library there. Use `changed_certificates` to select services to
+reload. Check mode predicts the same changes, and diff mode shows link targets.
 
 The modules retain the source role's file layout and certificate profiles.
 `authority_batch`, `certificate_batch` and `crl_batch` support check mode:
