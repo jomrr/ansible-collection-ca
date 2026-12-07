@@ -1,8 +1,26 @@
 ==========================
-jomrr.ca 1.6 Release Notes
+jomrr.ca 1.7 Release Notes
 ==========================
 
 .. contents:: Topics
+
+v1.7.0
+======
+
+Minor Changes
+-------------
+
+- Add certificate_layout, certificate_file_contents and certificate_check filters for consumer certificate deployments.
+
+New Plugins
+-----------
+
+Filter
+~~~~~~
+
+- certificate_check - Check consumer certificate artifacts and matching keys
+- certificate_file_contents - Attach base64 content to certificate installation files
+- certificate_layout - Resolve files, service links and handlers for consumer certificates
 
 v1.6.0
 ======

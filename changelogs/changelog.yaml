@@ -270,3 +270,22 @@ releases:
         name: certificate_links
         namespace: ''
     release_date: '2026-12-07'
+  1.7.0:
+    changes:
+      minor_changes:
+        - Add certificate_layout, certificate_file_contents and certificate_check
+          filters for consumer certificate deployments.
+    fragments:
+      - consumer-certificate-filters.yml
+    plugins:
+      filter:
+        - description: Check consumer certificate artifacts and matching keys
+          name: certificate_check
+          namespace: null
+        - description: Attach base64 content to certificate installation files
+          name: certificate_file_contents
+          namespace: null
+        - description: Resolve files, service links and handlers for consumer certificates
+          name: certificate_layout
+          namespace: null
+    release_date: '2026-12-07'
